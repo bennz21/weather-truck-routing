@@ -170,6 +170,7 @@ export function App() {
         <div className="pointer-events-none absolute inset-x-4 bottom-4 z-10 mx-auto max-w-2xl">
           <WeatherHeatmapControls
             hours={plan?.heatmap?.hours ?? []}
+            intensities={plan?.heatmap?.intensities}
             hourIndex={hourIndex}
             isPlaying={isPlaying}
             onHourChange={(idx) => {
