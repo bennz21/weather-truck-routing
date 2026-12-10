@@ -63,6 +63,7 @@ export function TripForm({
         value={origin}
         onChange={onOriginChange}
         dotColorClass="bg-emerald-500"
+        enableCurrentLocation
       />
 
       <LocationAutocomplete

@@ -4,7 +4,7 @@ from rest_framework.response import Response
 
 from .serializers import RoutePlanRequestSerializer
 from .services.checkpoints import sample_checkpoints
-from .services.geocoding import GeocodingError, geocode_autocomplete
+from .services.geocoding import GeocodingError, geocode_autocomplete, reverse_geocode
 from .services.heatmap import build_corridor_heatmap
 from .services.recommendation import recommend_best_route
 from .services.risk import classify_checkpoint_risk
@@ -37,6 +37,26 @@ def geocode_view(request):
         )
 
     return Response({"results": results})
+
+
+@api_view(["GET"])
+def reverse_geocode_view(request):
+    try:
+        lat = float(request.query_params.get("lat", ""))
+        lon = float(request.query_params.get("lon", ""))
+    except ValueError:
+        return Response(
+            {"error": "Valid numeric 'lat' and 'lon' query parameters are required."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+        return Response(
+            {"error": "Coordinates out of range."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    return Response({"result": reverse_geocode(lat, lon)})
 
 
 @api_view(["POST"])

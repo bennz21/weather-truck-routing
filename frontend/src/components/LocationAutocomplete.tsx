@@ -1,6 +1,6 @@
-import { Loader2, MapPin, X } from 'lucide-react';
+import { Loader2, LocateFixed, MapPin, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { geocodeLocations } from '../api/client';
+import { geocodeLocations, reverseGeocodeLocation } from '../api/client';
 import type { LocationOption } from '../types/routing';
 
 interface LocationAutocompleteProps {
@@ -10,6 +10,7 @@ interface LocationAutocompleteProps {
   value: LocationOption | null;
   onChange: (loc: LocationOption | null) => void;
   dotColorClass: string;
+  enableCurrentLocation?: boolean;
 }
 
 export function LocationAutocomplete({
@@ -19,11 +20,13 @@ export function LocationAutocomplete({
   value,
   onChange,
   dotColorClass,
+  enableCurrentLocation = false,
 }: LocationAutocompleteProps) {
   const [query, setQuery] = useState(value?.label ?? '');
   const [suggestions, setSuggestions] = useState<LocationOption[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -84,17 +87,90 @@ export function LocationAutocomplete({
     setQuery('');
     setSuggestions([]);
     setIsOpen(false);
+    setLookupError(null);
+  };
+
+  const handleUseCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      setLookupError('Geolocation is not supported by your browser.');
+      return;
+    }
+
+    setIsLocating(true);
+    setLookupError(null);
+    setIsOpen(false);
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        try {
+          const resolved = await reverseGeocodeLocation(lat, lon);
+          onChange(resolved);
+          setQuery(resolved.label);
+          setSuggestions([]);
+        } catch {
+          const fallback: LocationOption = {
+            label: `Current Location (${lat.toFixed(5)}, ${lon.toFixed(5)})`,
+            lat,
+            lon,
+          };
+          onChange(fallback);
+          setQuery(fallback.label);
+          setSuggestions([]);
+        } finally {
+          setIsLocating(false);
+        }
+      },
+      (err) => {
+        setIsLocating(false);
+        if (err.code === err.PERMISSION_DENIED) {
+          setLookupError('Location permission denied. Please allow location access in your browser.');
+        } else if (err.code === err.TIMEOUT) {
+          setLookupError('Location request timed out. Please try again.');
+        } else {
+          setLookupError('Unable to determine your current location.');
+        }
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 60000,
+      },
+    );
   };
 
   return (
     <div ref={containerRef} className="relative">
-      <label
-        htmlFor={id}
-        className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600"
-      >
-        <span className={`inline-block h-2 w-2 rounded-full ${dotColorClass}`} />
-        {label}
-      </label>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <label
+          htmlFor={id}
+          className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600"
+        >
+          <span className={`inline-block h-2 w-2 rounded-full ${dotColorClass}`} />
+          {label}
+        </label>
+        {enableCurrentLocation && (
+          <button
+            type="button"
+            onClick={handleUseCurrentLocation}
+            disabled={isLocating}
+            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-blue-600 transition hover:bg-blue-50 hover:text-blue-700 disabled:cursor-wait disabled:opacity-60"
+          >
+            {isLocating ? (
+              <>
+                <Loader2 className="h-3 w-3 animate-spin" />
+                Locating...
+              </>
+            ) : (
+              <>
+                <LocateFixed className="h-3 w-3" />
+                Use Current Location
+              </>
+            )}
+          </button>
+        )}
+      </div>
       <div className="relative">
         <input
           id={id}

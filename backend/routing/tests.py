@@ -328,3 +328,27 @@ class RoutePlanAPITests(APITestCase):
         # Load rule (> 40,000 lb + 36 mph wind) -> upgraded to Severe (3)
         self.assertEqual(body["routes"][0]["checkpoints"][0]["risk_level"], RISK_SEVERE)
         self.assertGreater(body["routes"][0]["metrics"]["severe_miles"], 0.0)
+
+    def test_reverse_geocode_rejects_invalid_params(self):
+        resp = self.client.get("/api/geocode/reverse/?lat=abc&lon=0")
+        self.assertEqual(resp.status_code, 400)
+
+        out_of_range = self.client.get("/api/geocode/reverse/?lat=120&lon=0")
+        self.assertEqual(out_of_range.status_code, 400)
+
+    @patch("routing.views.reverse_geocode")
+    def test_reverse_geocode_success(self, mock_rev):
+        mock_rev.return_value = {
+            "label": "100 Main St, Chicago, Illinois, United States",
+            "lat": 41.8818,
+            "lon": -87.6231,
+            "city": "Chicago",
+            "state": "Illinois",
+            "country": "United States",
+        }
+        resp = self.client.get("/api/geocode/reverse/?lat=41.8818&lon=-87.6231")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            resp.json()["result"]["label"],
+            "100 Main St, Chicago, Illinois, United States",
+        )

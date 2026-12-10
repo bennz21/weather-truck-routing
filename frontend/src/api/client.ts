@@ -1,7 +1,13 @@
 import type { LocationOption, RoutePlanRequest, RoutePlanResponse } from '../types/routing';
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ||
-  'http://127.0.0.1:8000';
+const rawApiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)
+  ?.trim()
+  .replace(/\/$/, '');
+const API_BASE = rawApiBase
+  ? /^https?:\/\//i.test(rawApiBase)
+    ? rawApiBase
+    : `https://${rawApiBase}`
+  : 'http://127.0.0.1:8000';
 
 export class ApiError extends Error {
   details?: unknown;
@@ -24,6 +30,23 @@ export async function geocodeLocations(
     throw new ApiError(data.error || 'Geocoding failed.');
   }
   return data.results ?? [];
+}
+
+export async function reverseGeocodeLocation(
+  lat: number,
+  lon: number,
+): Promise<LocationOption> {
+  const url = `${API_BASE}/api/geocode/reverse/?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`;
+  const res = await fetch(url);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.result) {
+    return {
+      label: `Current Location (${lat.toFixed(5)}, ${lon.toFixed(5)})`,
+      lat,
+      lon,
+    };
+  }
+  return data.result as LocationOption;
 }
 
 export async function planTruckRoutes(

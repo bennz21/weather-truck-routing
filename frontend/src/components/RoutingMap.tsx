@@ -5,6 +5,7 @@ import type {
   CorridorHeatmap,
   GeoJsonFeatureCollection,
   GeoJsonLineString,
+  LocationOption,
   RiskLevel,
   RouteOption,
 } from '../types/routing';
@@ -18,6 +19,8 @@ interface GeoJsonPoint {
 }
 
 interface RoutingMapProps {
+  origin: LocationOption | null;
+  destination: LocationOption | null;
   routes: RouteOption[];
   selectedRouteIndex: number | null;
   heatmap: CorridorHeatmap | null;
@@ -165,6 +168,8 @@ function buildPopupHtml(props: Record<string, unknown>): string {
 }
 
 export function RoutingMap({
+  origin,
+  destination,
   routes,
   selectedRouteIndex,
   heatmap,
@@ -175,6 +180,8 @@ export function RoutingMap({
   const isLoadedRef = useRef(false);
   const usedFallbackRef = useRef(false);
   const popupRef = useRef<maplibregl.Popup | null>(null);
+  const originMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const destMarkerRef = useRef<maplibregl.Marker | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const latestPropsRef = useRef({ routes, selectedRouteIndex, heatmap, hourIndex });
   useEffect(() => {
@@ -405,12 +412,52 @@ export function RoutingMap({
 
     return () => {
       popupRef.current?.remove();
+      originMarkerRef.current?.remove();
+      originMarkerRef.current = null;
+      destMarkerRef.current?.remove();
+      destMarkerRef.current = null;
       map.remove();
       mapRef.current = null;
       isLoadedRef.current = false;
       usedFallbackRef.current = false;
     };
   }, []);
+
+  // Show origin marker and fly map to captured/selected origin location
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    originMarkerRef.current?.remove();
+    originMarkerRef.current = null;
+
+    if (!origin) return;
+
+    originMarkerRef.current = new maplibregl.Marker({ color: '#10b981' })
+      .setLngLat([origin.lon, origin.lat])
+      .addTo(map);
+
+    map.flyTo({
+      center: [origin.lon, origin.lat],
+      zoom: 13,
+      duration: 900,
+    });
+  }, [origin]);
+
+  // Show destination marker when selected
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    destMarkerRef.current?.remove();
+    destMarkerRef.current = null;
+
+    if (!destination) return;
+
+    destMarkerRef.current = new maplibregl.Marker({ color: '#f43f5e' })
+      .setLngLat([destination.lon, destination.lat])
+      .addTo(map);
+  }, [destination]);
 
   // Update routes and checkpoints when routes or selectedRouteIndex change
   useEffect(() => {

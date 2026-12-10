@@ -5,7 +5,9 @@ from django.core.cache import cache
 logger = logging.getLogger(__name__)
 
 PHOTON_URL = "https://photon.komoot.io/api/"
+PHOTON_REVERSE_URL = "https://photon.komoot.io/reverse"
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+NOMINATIM_REVERSE_URL = "https://nominatim.openstreetmap.org/reverse"
 USER_AGENT = "WeatherTruckRouting/1.0"
 GEOCODE_CACHE_TTL = 1800  # 30 minutes
 
@@ -117,3 +119,70 @@ def geocode_autocomplete(query: str, limit: int = 6) -> list[dict]:
 
     cache.set(cache_key, results, GEOCODE_CACHE_TTL)
     return results
+
+
+def reverse_geocode(lat: float, lon: float) -> dict:
+    """Resolve exact (lat, lon) coordinates to a human-readable location label."""
+    cache_key = f"revgeo:v1:{lat:.4f},{lon:.4f}"
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return cached
+
+    result: dict | None = None
+    try:
+        resp = requests.get(
+            PHOTON_REVERSE_URL,
+            params={"lat": lat, "lon": lon, "lang": "en"},
+            headers={"User-Agent": USER_AGENT},
+            timeout=6,
+        )
+        resp.raise_for_status()
+        features = resp.json().get("features", [])
+        if features:
+            props = features[0].get("properties", {})
+            result = {
+                "label": _format_photon_label(props),
+                "lat": lat,
+                "lon": lon,
+                "city": props.get("city") or props.get("town") or props.get("village") or "",
+                "state": props.get("state") or "",
+                "country": props.get("country") or "",
+            }
+    except requests.RequestException as exc:
+        logger.warning("Photon reverse geocoding failed: %s", exc)
+
+    if result is None:
+        try:
+            resp = requests.get(
+                NOMINATIM_REVERSE_URL,
+                params={"lat": lat, "lon": lon, "format": "json", "addressdetails": 1},
+                headers={"User-Agent": USER_AGENT},
+                timeout=6,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            if data and not data.get("error"):
+                addr = data.get("address", {})
+                result = {
+                    "label": data.get("display_name") or f"Current Location ({lat:.5f}, {lon:.5f})",
+                    "lat": lat,
+                    "lon": lon,
+                    "city": addr.get("city") or addr.get("town") or addr.get("village") or "",
+                    "state": addr.get("state") or "",
+                    "country": addr.get("country") or "",
+                }
+        except requests.RequestException as exc:
+            logger.warning("Nominatim reverse geocoding failed: %s", exc)
+
+    if result is None:
+        result = {
+            "label": f"Current Location ({lat:.5f}, {lon:.5f})",
+            "lat": lat,
+            "lon": lon,
+            "city": "",
+            "state": "",
+            "country": "",
+        }
+
+    cache.set(cache_key, result, GEOCODE_CACHE_TTL)
+    return result

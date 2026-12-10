@@ -118,3 +118,15 @@ cd frontend
 npm run lint
 npm run build
 ```
+
+---
+
+## Deploying to Render
+
+This repository includes a [`render.yaml`](./render.yaml) Render Blueprint that provisions both services:
+1. **`weather-truck-routing-api`** — Django + Gunicorn + WhiteNoise web service (`/api/health/` health check, `DJANGO_DEBUG=False`, auto-generated `DJANGO_SECRET_KEY`, and automatic `RENDER_EXTERNAL_HOSTNAME` / `FRONTEND_HOST` CORS wiring).
+2. **`weather-truck-routing-web`** — Vite static site (`npm ci && npm run build`, `dist` publish directory, SPA rewrite, and automatic `VITE_API_BASE_URL` pointing to the API service).
+
+To deploy:
+1. Push this repository to GitHub.
+2. In the [Render Dashboard](https://dashboard.render.com/), click **New + → Blueprint**, connect `bennz21/weather-truck-routing`, and click **Apply**.

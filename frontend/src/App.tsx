@@ -161,6 +161,8 @@ export function App() {
       {/* Main Map Area */}
       <main className="relative flex-1 min-h-[380px]">
         <RoutingMap
+          origin={origin}
+          destination={destination}
           routes={plan?.routes ?? []}
           selectedRouteIndex={selectedRouteIndex}
           heatmap={plan?.heatmap ?? null}
