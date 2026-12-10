@@ -14,11 +14,8 @@ services:
         generateValue: true
       - key: DJANGO_DEBUG
         value: "False"
-      - key: FRONTEND_HOST
-        fromService:
-          type: web
-          name: weather-truck-routing-web
-          property: host
+      - key: CORS_ALLOWED_ORIGINS
+        value: "https://weather-truck-routing-web.onrender.com"
 
   - type: web
     name: weather-truck-routing-web
@@ -32,7 +29,4 @@ services:
         destination: /index.html
     envVars:
       - key: VITE_API_BASE_URL
-        fromService:
-          type: web
-          name: weather-truck-routing-api
-          property: host
+        value: "https://weather-truck-routing-api-z5fo.onrender.com"
